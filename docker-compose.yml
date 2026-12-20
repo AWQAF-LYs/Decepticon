@@ -10,29 +10,28 @@ x-logging: &default-logging
     max-file: "3"
 
 services:
-hermes:
+  hermes:
     image: nousresearch/hermes-agent:latest
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-hermes
     restart: unless-stopped
     command: gateway run
-    ports:
-      - "127.0.0.1:${HERMES_DASHBOARD_PORT:-9119}:9119"
-      - "127.0.0.1:${HERMES_API_PORT:-8642}:8642"
-    volumes:
-      - /opt/hermes-data:/opt/data
+    ports: ["127.0.0.1:${HERMES_DASHBOARD_PORT:-9119}:9119", "127.0.0.1:${HERMES_API_PORT:-8642}:8642"]
+    volumes: ["/opt/hermes-data:/opt/data", "/var/run/docker.sock:/var/run/docker.sock", "/etc/dokploy/compose/dnsserver-decpitcon-bivsql/code:/etc/dokploy/compose/dnsserver-decpitcon-bivsql/code:ro"]
     environment:
-      - HERMES_DASHBOARD=1
-      - HERMES_DASHBOARD_HOST=0.0.0.0
-      - HERMES_DASHBOARD_BASIC_AUTH_USERNAME=${HERMES_USER:-admin}
-      - HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${HERMES_PASSWORD:-change-this-password}
-      - HERMES_DASHBOARD_BASIC_AUTH_SECRET=${HERMES_SECRET:-change-this-random-secret}
-      - OPENAI_API_KEY=${LITELLM_MASTER_KEY:-sk-decepticon-master}
+      HERMES_DASHBOARD: "1"
+      HERMES_DASHBOARD_HOST: "0.0.0.0"
+      HERMES_DASHBOARD_BASIC_AUTH_USERNAME: "${HERMES_USER:-admin}"
+      HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: "${HERMES_PASSWORD:-change-this-password}"
+      HERMES_DASHBOARD_BASIC_AUTH_SECRET: "${HERMES_SECRET:-change-this-random-secret}"
+      OPENAI_API_KEY: "${LITELLM_MASTER_KEY:-sk-decepticon-master}"
     depends_on:
       litellm:
         condition: service_healthy
-    networks:
-      - decepticon-net
+      neo4j:
+        condition: service_healthy
+    networks: ["decepticon-net"]
     logging: *default-logging
+
   # LiteLLM Proxy — LLM API Gateway
   # Handles model routing, authentication, usage tracking, billing
   litellm:
@@ -40,23 +39,11 @@ hermes:
     build:
       context: .
       dockerfile: containers/litellm.Dockerfile
-    # #216: parameterize via DECEPTICON_STACK_NAME. Unset → ``decepticon-litellm``
-    # (today's name verbatim). ``DECEPTICON_STACK_NAME=stack2`` →
-    # ``decepticon-stack2-litellm``. The ``${VAR:+-${VAR}}`` form emits the
-    # dash prefix only when the variable is set so the default stays stable.
-    # Using a Decepticon-scoped var instead of COMPOSE_PROJECT_NAME because
-    # Compose auto-populates COMPOSE_PROJECT_NAME from the project directory
-    # (``Decepticon`` → ``decepticon``), which would produce
-    # ``decepticon-decepticon-litellm`` on every default run.
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-litellm
-    volumes:
-      - ./config/litellm.yaml:/app/config.yaml:ro
-      - ${CLAUDE_CREDENTIALS_VOLUME:-/dev/null}:/root/.claude/.credentials.json
-      - ${CODEX_AUTH_VOLUME:-/dev/null}:/root/.codex/auth.json
+    volumes: ["./config/litellm.yaml:/app/config.yaml:ro", "${CLAUDE_CREDENTIALS_VOLUME:-/dev/null}:/root/.claude/.credentials.json", "${CODEX_AUTH_VOLUME:-/dev/null}:/root/.codex/auth.json"]
     entrypoint: ["python", "/app/litellm_startup.py"]
     command: ["--config", "/app/config.yaml", "--port", "4000"]
-    ports:
-      - "127.0.0.1:${LITELLM_PORT:-4000}:4000"
+    ports: ["127.0.0.1:${LITELLM_PORT:-4000}:4000"]
     env_file: .env
     environment:
       - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:-sk-decepticon-master}
