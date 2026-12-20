@@ -18,8 +18,6 @@ services:
     ports: ["127.0.0.1:${HERMES_DASHBOARD_PORT:-9119}:9119", "127.0.0.1:${HERMES_API_PORT:-8642}:8642"]
     volumes: ["/opt/hermes-data:/opt/data", "/var/run/docker.sock:/var/run/docker.sock", "/etc/dokploy/compose/dnsserver-decpitcon-bivsql/code:/etc/dokploy/compose/dnsserver-decpitcon-bivsql/code:ro"]
     environment:
-      HERMES_DASHBOARD: "1"
-      HERMES_DASHBOARD_HOST: "0.0.0.0"
       HERMES_DASHBOARD_BASIC_AUTH_USERNAME: "${HERMES_USER:-admin}"
       HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: "${HERMES_PASSWORD:-change-this-password}"
       HERMES_DASHBOARD_BASIC_AUTH_SECRET: "${HERMES_SECRET:-change-this-random-secret}"
