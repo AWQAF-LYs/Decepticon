@@ -10,6 +10,29 @@ x-logging: &default-logging
     max-file: "3"
 
 services:
+hermes:
+    image: nousresearch/hermes-agent:latest
+    container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-hermes
+    restart: unless-stopped
+    command: gateway run
+    ports:
+      - "127.0.0.1:${HERMES_DASHBOARD_PORT:-9119}:9119"
+      - "127.0.0.1:${HERMES_API_PORT:-8642}:8642"
+    volumes:
+      - /opt/hermes-data:/opt/data
+    environment:
+      - HERMES_DASHBOARD=1
+      - HERMES_DASHBOARD_HOST=0.0.0.0
+      - HERMES_DASHBOARD_BASIC_AUTH_USERNAME=${HERMES_USER:-admin}
+      - HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${HERMES_PASSWORD:-change-this-password}
+      - HERMES_DASHBOARD_BASIC_AUTH_SECRET=${HERMES_SECRET:-change-this-random-secret}
+      - OPENAI_API_KEY=${LITELLM_MASTER_KEY:-sk-decepticon-master}
+    depends_on:
+      litellm:
+        condition: service_healthy
+    networks:
+      - decepticon-net
+    logging: *default-logging
   # LiteLLM Proxy — LLM API Gateway
   # Handles model routing, authentication, usage tracking, billing
   litellm:
